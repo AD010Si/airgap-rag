@@ -1,0 +1,9 @@
+data/
+models/
+outputs/
+runs/
+*.gguf
+*.pdf
+*.zip
+__pycache__/
+.ipynb_checkpoints/
