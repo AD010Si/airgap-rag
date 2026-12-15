@@ -74,7 +74,7 @@ def _clean(text):
     return re.sub(r"\s+", " ", text).strip()
 
 
-def parse_pdf(path, doc_name):
+def parse_pdf(path, doc_name, glossary=False):
     import pymupdf
 
     pdf = pymupdf.open(path)
@@ -123,7 +123,7 @@ def parse_pdf(path, doc_name):
                 continue
             pending_top, last_was_heading = False, False
             m = PARA_RE.match(text)
-            if lead and size < 11.5:                      # glossary entry "term – definition"
+            if glossary and lead and size < 11.5:         # glossary entry "term – definition"
                 flush()
                 cur = dict(para=None, term=lead, chapter=chapter, section=section, label=label, pno=pno, text=text)
             elif m:

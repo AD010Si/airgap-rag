@@ -44,3 +44,24 @@ def test_split_long_keeps_citation():
     parts = split_long([c], 300, 40)
     assert len(parts) == 3 and all(p.para == "2-3" for p in parts)
     assert parts[1].text.split()[0] == "w260"                                 # 40-word overlap
+
+
+def test_glossary_entries(tmp_path):
+    """In a glossary manual each bold term followed by a dash and its definition is its own chunk, cited by term
+    (a hyphen here: the built-in PDF fonts cannot draw an en dash);
+    elsewhere a bold run-in heading with a dash is ordinary text."""
+    doc = pymupdf.open()
+    p = doc.new_page(width=612, height=792)
+    p.insert_text((72, 110), "Chapter 1", fontname="tibo", fontsize=12)
+    for y, term, rest in ((200, "casualty evacuation", "- The unregulated movement of casualties."),
+                          (230, "engage hold", "- A fire control order.")):
+        p.insert_text((72, y), term, fontname="tibo", fontsize=10)
+        x = 72 + pymupdf.get_text_length(term + " ", fontname="tibo", fontsize=10)
+        p.insert_text((x, y), rest, fontname="tiro", fontsize=10)
+    path = str(tmp_path / "gl.pdf")
+    doc.save(path)
+    ch = parse_pdf(path, "FM 9-02", glossary=True)
+    assert [c.term for c in ch] == ["casualty evacuation", "engage hold"]
+    assert ch[0].cite() == "FM 9-02, glossary: casualty evacuation"
+    assert ch[1].text == "engage hold - A fire control order."
+    assert not any(c.term for c in parse_pdf(path, "FM 9-02"))

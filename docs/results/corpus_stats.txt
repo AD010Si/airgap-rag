@@ -1,15 +1,15 @@
 FM 1-02.1   150 pages   1686 units (  0% numbered paragraphs)   1717 chunks    70491 words  no page label: 6
 FM 3-01.44  104 pages    241 units ( 47% numbered paragraphs)    291 chunks    38527 words  no page label: 5
 FM 3-08     158 pages    834 units ( 95% numbered paragraphs)    857 chunks    68634 words  no page label: 2
-FM 3-11     128 pages    449 units ( 91% numbered paragraphs)    472 chunks    49671 words  no page label: 0
-FM 3-12     238 pages   1122 units ( 91% numbered paragraphs)   1147 chunks    89219 words  no page label: 3
+FM 3-11     128 pages    448 units ( 92% numbered paragraphs)    471 chunks    49671 words  no page label: 0
+FM 3-12     238 pages   1068 units ( 96% numbered paragraphs)   1094 chunks    89227 words  no page label: 4
 FM 3-14      96 pages    353 units ( 91% numbered paragraphs)    375 chunks    35688 words  no page label: 2
 FM 3-34     160 pages    596 units ( 95% numbered paragraphs)    621 chunks    70377 words  no page label: 0
 FM 3-90     480 pages   2033 units ( 96% numbered paragraphs)   2075 chunks   204379 words  no page label: 2
 FM 3-98     204 pages    731 units ( 91% numbered paragraphs)    765 chunks    78108 words  no page label: 4
 FM 4-0      256 pages   1101 units ( 95% numbered paragraphs)   1143 chunks   115401 words  no page label: 4
 FM 4-02     234 pages    721 units ( 85% numbered paragraphs)    801 chunks    86554 words  no page label: 3
-FM 5-0      412 pages   1106 units ( 94% numbered paragraphs)   1307 chunks   157396 words  no page label: 2
+FM 5-0      412 pages   1092 units ( 96% numbered paragraphs)   1293 chunks   157396 words  no page label: 2
 FM 6-99     236 pages    248 units (  8% numbered paragraphs)    314 chunks    50289 words  no page label: 8
-total: 13 manuals, 2856 pages, 11885 chunks, 1141294 words; chunk words median 76, p90 192, max 300
-citations shared by several chunks (split long paragraphs, repeated labels): 503
+total: 13 manuals, 2856 pages, 11817 chunks, 1141342 words; chunk words median 76, p90 193, max 300
+citations shared by several chunks (split long paragraphs, repeated labels): 504

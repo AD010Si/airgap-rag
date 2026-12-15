@@ -12,13 +12,14 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from airgap.parse import parse_pdf, split_long  # noqa: E402
 
 RAW = "data/raw"
+GLOSSARIES = {"FM 1-02.1"}          # manuals that are a glossary: one chunk per "term – definition" entry
 
 
 def main():
     manifest = json.load(open(os.path.join(RAW, "manifest.json")))
     chunks, lines = [], []
     for num, m in sorted(manifest.items()):
-        raw = parse_pdf(os.path.join(RAW, m["file"]), num)
+        raw = parse_pdf(os.path.join(RAW, m["file"]), num, glossary=num in GLOSSARIES)
         parts = split_long(raw)
         chunks += parts
         numbered = sum(c.para is not None for c in raw)

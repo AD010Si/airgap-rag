@@ -1,0 +1,2 @@
+id,question,answer,gold,type,notes
+EX1,"In Army terms, what is the difference between CASEVAC and moving casualties in an ambulance?","CASEVAC is the unregulated movement of casualties aboard any vehicle (not necessarily a medical one).","FM 1-02.1, glossary: casualty evacuation",example,"example row: type=example is ignored by the evaluation; delete or keep"

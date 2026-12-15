@@ -7,8 +7,8 @@ Armed forces and police often cannot send their documents to a cloud LLM. This p
 | Milestone | Status |
 |---|---|
 | M1 Corpus + citation-aware PDF ingestion | ✅ done |
-| M2 Retrieval (BM25, dense, hybrid, reranking) + evaluation set | ⏳ next |
-| M3 Local LLM answers with citations (llama.cpp, quantised) | planned |
+| M2 Retrieval (BM25, dense, hybrid, reranking) + evaluation set | ✅ done |
+| M3 Local LLM answers with citations (llama.cpp, quantised) | ⏳ next |
 | M4 Agent: manual search + read-only SQL over mission logs | planned |
 | M5 Offline FastAPI service in Docker (`--network none`) | planned |
 
@@ -27,7 +27,7 @@ Doctrine is cited by numbered paragraph ("FM 3-08, para 4-108"), so that is the 
 - running header and footer (9 pt, top and bottom 7% of the page) are removed, but the printed page number in the footer is kept for citations;
 - chapter titles (bold, 12–16 pt) and section headings (bold, 14 pt) become metadata on every chunk below them;
 - a body line starting `1-12.` opens a new numbered paragraph, which may continue across pages;
-- a **glossary entry** is a bold term followed by "–" in body-size text; each becomes its own chunk, cited by term;
+- in the glossary manual (FM 1-02.1), a **glossary entry** is a bold term followed by "–" in body-size text; each becomes its own chunk, cited by term;
 - unnumbered text (report templates, orders) is grouped under its heading and cited by printed page; contents pages and the index are skipped;
 - paragraphs over 300 words are split with a 40-word overlap and keep their citation.
 
@@ -36,19 +36,49 @@ Doctrine is cited by numbered paragraph ("FM 3-08, para 4-108"), so that is the 
 | FM 1-02.1 Operational terms | 150 | 1,717 | glossary (1,686 terms) |
 | FM 3-01.44 Short-range air defense | 104 | 291 | 47% |
 | FM 3-08 Casualty evacuation | 158 | 857 | 95% |
-| FM 3-11 CBRN operations | 128 | 472 | 91% |
-| FM 3-12 Cyberspace & electromagnetic warfare | 238 | 1,147 | 91% |
+| FM 3-11 CBRN operations | 128 | 471 | 92% |
+| FM 3-12 Cyberspace & electromagnetic warfare | 238 | 1,094 | 96% |
 | FM 3-14 Space operations | 96 | 375 | 91% |
 | FM 3-34 Engineer operations | 160 | 621 | 95% |
 | FM 3-90 Tactics | 480 | 2,075 | 96% |
 | FM 3-98 Reconnaissance & security | 204 | 765 | 91% |
 | FM 4-0 Sustainment | 256 | 1,143 | 95% |
 | FM 4-02 Army health system | 234 | 801 | 85% |
-| FM 5-0 Planning & orders | 412 | 1,307 | 94% |
+| FM 5-0 Planning & orders | 412 | 1,293 | 96% |
 | FM 6-99 Report & message formats | 236 | 314 | templates (8%) |
-| **Total** | **2,856** | **11,885** | 1.14 M words |
+| **Total** | **2,856** | **11,817** | 1.14 M words |
 
 Checks: unit tests on a PDF generated in the test (headings, numbered paragraphs across a page break, footer labels, contents skipped); 92–100% of each manual's words (by `pdftotext`) end up in chunks, the rest being headers, footers, contents, index and headings; at most 8 chunks per manual lack a printed page number and are cited by PDF page instead ([stats](docs/results/corpus_stats.txt)).
+
+## M2: retrieval
+
+### Evaluation questions
+
+[`eval/questions_drafted.csv`](eval/questions_drafted.csv): 40 answerable questions, each with the citation(s) of the paragraph that answers it, and 8 unanswerable ones that sound plausible but are not covered by the 13 manuals (checked by searching). **They were drafted by an LLM (Claude)**, mostly from randomly sampled passages (5 per manual) and a few from common questions (9-line MEDEVAC, MDMP steps), then reviewed. To keep them from simply repeating the manual's words, which would favour keyword search, [`check_questions.py`](scripts/check_questions.py) flags any question with over 80% of its words in the gold passage; 6 were reworded. One gold list was widened after the first run, when the top hit for "What is casualty evacuation?" turned out to be a second definition (FM 4-02, para 1-16). A file for human-written questions ([`questions_you.csv`](eval/questions_you.csv)) uses the same format; the results are reported per author.
+
+With 40 questions, one question is 2.5 points of recall, so differences of a question or two are noise.
+
+### Results
+
+A hit means a retrieved chunk carries one of the gold citations. CPU: Intel i3-6006U (2 cores, 2016), no GPU.
+
+| Retriever | Recall@1 | Recall@5 | Recall@10 | MRR@10 | Latency / query |
+|---|---:|---:|---:|---:|---:|
+| BM25, chunk text only | 0.40 | 0.72 | 0.78 | 0.53 | 27 ms |
+| BM25 + headings | 0.42 | 0.82 | 0.85 | 0.58 | 28 ms |
+| Dense (bge-small), chunk text only | 0.53 | 0.82 | 0.90 | 0.64 | 76 ms |
+| Dense (bge-small) + headings | 0.65 | 0.93 | **0.97** | 0.77 | 76 ms |
+| Hybrid (BM25 + dense, RRF) + headings | 0.62 | 0.93 | 0.93 | 0.74 | 153 ms |
+| Hybrid + cross-encoder rerank of top 30 | **0.75** | **0.95** | 0.95 | **0.83** | 4.1 s |
+
+- **Indexing each chunk with its manual, chapter and section heading is the biggest single gain** (Recall@5 +10 points for both BM25 and dense). A numbered paragraph often doesn't name its topic: "Planning considerations" for *what* is in the heading.
+- Dense retrieval beats BM25 on paraphrased questions; fusing the two did not add recall on this set.
+- The cross-encoder (ms-marco-MiniLM-L6) mainly moves the right paragraph to **first place** (Recall@1 0.65 → 0.75), which matters when the LLM reads only a few passages. On this CPU it costs ~0.1 s per candidate: reranking 5 candidates takes 0.5 s and 20 take 2.8 s with the same Recall@5 as 30 ([depth sweep](docs/results/rerank_depth.md)).
+- Embedding the 11,817 chunks with bge-small takes 23 minutes on this CPU (once, cached); BM25 builds in 3 s.
+
+The two questions still missed use different words from the manual ("help units survive enemy fires" vs *survivability*, "scouts" vs *Cavalry squadron*).
+
+**Knowing when to refuse.** For unanswerable questions the reranker's best score is low: refusing below −4 rejects 7 of 8 unanswerable questions and wrongly refuses 1 of 40 answerable ones. M3 uses this as a first filter before the LLM.
 
 ## Usage
 
@@ -56,6 +86,10 @@ Checks: unit tests on a PDF generated in the test (headings, numbered paragraphs
 pip install -r requirements.txt          # plus poppler-utils for pdfinfo / pdftotext
 python scripts/fetch_corpus.py           # download + verify the 13 manuals (~110 MB)
 python scripts/ingest.py                 # -> data/chunks.jsonl
+python scripts/find.py "9-line medevac"  # search, prints citations
+python scripts/check_questions.py        # validate eval/questions_*.csv
+python scripts/eval_retrieval.py         # retriever comparison (embeds the corpus, ~25 min per index on a 2-core CPU)
+python scripts/rerank_depth.py           # rerank depth, failures, refusal thresholds
 pytest -q
 ```
 
