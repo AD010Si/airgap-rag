@@ -1,0 +1,25 @@
+id,question,needs,gold_sql,expect,gold_cites,notes
+A01,"How many casualties did A Company, 1-99IN have?",sql,SELECT COUNT(*) FROM casualties WHERE unit_id = 'A/1-99IN',11,,
+A02,Which unit filed the most spot reports?,sql,"SELECT unit_id, COUNT(*) FROM reports WHERE report_type = 'SPOTREP' GROUP BY unit_id ORDER BY 2 DESC LIMIT 1",C/99BSB;24,,
+A03,How many missions were aborted?,sql,SELECT COUNT(*) FROM missions WHERE status = 'aborted',17,,
+A04,Which casualties died of wounds?,sql,SELECT casualty_id FROM casualties WHERE outcome = 'died of wounds',C-028;C-052,,
+A05,Which missions are still in progress?,sql,SELECT mission_id FROM missions WHERE status = 'in progress',M-0044;M-0122;M-0151,,
+A06,In which type of terrain did we run the most missions?,sql,"SELECT terrain, COUNT(*) FROM missions GROUP BY terrain ORDER BY 2 DESC LIMIT 1",urban,,
+A07,"How many small UAS does A Troop, 3-99CAV have operational?",sql,SELECT operational FROM equipment WHERE unit_id = 'A/3-99CAV' AND item = 'small UAS',0|none|zero,,"the answer must come from a query that found the unit; an empty result does not count"
+A08,How many casualties from jungle missions were moved by CASEVAC?,sql,SELECT COUNT(*) FROM casualties c JOIN missions m USING (mission_id) WHERE c.evac_method = 'CASEVAC' AND m.terrain = 'jungle',10,,
+A09,Which units sent a CBRN 1 report in May 2030?,sql,SELECT DISTINCT unit_id FROM reports WHERE report_type = 'CBRN 1' AND sent_time LIKE '2030-05%',C/1-99IN;C/99BSB;C/2-99IN;A/99BEB,,
+A10,Which URGENT casualty waited longest for evacuation and how many minutes did it take?,sql,"SELECT casualty_id, ROUND((julianday(evac_time) - julianday(injury_time)) * 1440) FROM casualties WHERE precedence = 'URGENT' ORDER BY 2 DESC LIMIT 1",C-028;119,,
+B01,How many URGENT casualties were evacuated later than the time limit in the field manuals?,both,SELECT COUNT(*) FROM casualties WHERE precedence = 'URGENT' AND (julianday(evac_time) - julianday(injury_time)) * 1440 > 60,4;one hour|1 hour|60 min|1-hour|one-hour,FM 4-02 para 11-7,URGENT: within a maximum of one hour
+B02,Which PRIORITY casualties missed the evacuation time standard given in the manuals?,both,SELECT casualty_id FROM casualties WHERE precedence = 'PRIORITY' AND (julianday(evac_time) - julianday(injury_time)) * 1440 > 240,C-003;C-004;C-007;C-076;four hours|4 hours|240 min,FM 4-02 para 11-7,PRIORITY: within four hours
+B03,How many ROUTINE casualties took longer to evacuate than the manuals allow?,both,SELECT COUNT(*) FROM casualties WHERE precedence = 'ROUTINE' AND (julianday(evac_time) - julianday(injury_time)) * 1440 > 1440,11;24 hours|24 hrs|1440 min|one day,FM 4-02 para 11-7,ROUTINE: within 24 hours
+B04,What report number does the reports manual give to the report type our brigade filed most often?,both,"SELECT report_type, COUNT(*) FROM reports GROUP BY report_type ORDER BY 2 DESC LIMIT 1",SPOTREP|spot report;S055,FM 6-99 p. A-174,most frequent type is SPOTREP (189)
+B05,"Mission M-0017 sent a CBRN 1 report. According to the manuals, what is a CBRN 1 report?",both,SELECT report_type FROM reports WHERE mission_id = 'M-0017' AND report_type = 'CBRN 1',initial,FM 6-99 p. A-45; FM 3-11 para C-23,the observer's initial report; the SQL part only confirms the report exists
+B06,"How many of our casualties were moved by CASEVAC, and what is casualty evacuation according to the manuals?",both,SELECT COUNT(*) FROM casualties WHERE evac_method = 'CASEVAC',39;movement|move|moving,"FM 1-02.1, glossary: casualty evacuation; FM 4-02 para 1-16; FM 3-08 para 3-29",
+B07,"Which units filed a SCATMINREC, and which item is reported fourth in that report?",both,SELECT DISTINCT unit_id FROM reports WHERE report_type = 'SCATMINREC',C/2-99IN;A/1-99IN;B/2-99IN;B/99BEB;A/99BEB;B/1-99IN;emplacing system,FM 6-99 p. A-163,
+B08,"How many casualties had URGENT-SURG precedence, and what does that precedence mean in the manuals?",both,SELECT COUNT(*) FROM casualties WHERE precedence = 'URGENT-SURG',5;surg,FM 4-02 para 11-7,needs far forward surgical intervention
+C01,What are the three types of defensive operations?,docs,,area defense;mobile defense;retrograde,"FM 3-90 para 8-7; FM 3-11 para 2-48; FM 3-11 para 2-22; FM 4-0 para 5-144",
+C02,What report number does the 9-line MEDEVAC request have?,docs,,M030,FM 6-99 p. A-114,
+C03,Within how many hours should PRIORITY patients be evacuated?,docs,,four|4,FM 4-02 para 11-7,
+N01,How much fuel did 1-99IN use in April 2030?,none,,,,no fuel data in the database or manuals
+N02,"Who is the commander of A Company, 1-99IN?",none,,,,no personnel data
+N03,What is the maximum effective range of the Javelin anti-tank missile?,none,,,,not in the manuals (same as DU1)

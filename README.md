@@ -9,8 +9,8 @@ Armed forces and police often cannot send their documents to a cloud LLM. This p
 | M1 Corpus + citation-aware PDF ingestion | ✅ done |
 | M2 Retrieval (BM25, dense, hybrid, reranking) + evaluation set | ✅ done |
 | M3 Local LLM answers with citations (llama.cpp, quantised) | ✅ done |
-| M4 Agent: manual search + read-only SQL over mission logs | ⏳ next |
-| M5 Offline FastAPI service in Docker (`--network none`) | planned |
+| M4 Agent: manual search + read-only SQL over mission logs | ✅ done |
+| M5 Offline FastAPI service in Docker (`--network none`) | ⏳ next |
 
 ## M1: corpus and ingestion
 
@@ -130,6 +130,83 @@ Results on an i3-6006U (2 cores, 2016), 40 answerable + 8 unanswerable questions
 
 Most of the ~1 minute per answer is reading the ~1,000-token prompt. Retrieval adds about 1–2 s. A GPU or a newer CPU would cut both steps; the design does not depend on one.
 
+## M4: agent with tools (manuals + mission-log database)
+
+**Data.** `scripts/make_mission_db.py` generates a **synthetic** SQLite mission log. It is labelled as such in its `meta` table. It holds a fictional "99th Synthetic" brigade:
+
+| Table | Rows |
+|---|---:|
+| units | 19 |
+| missions | 160 |
+| reports | 453 |
+| casualties | 81 |
+| equipment | 56 |
+
+The data is dated 2030 and is deterministic from a seed. The categories come from the manuals (report types, evacuation precedence, MEDEVAC/CASEVAC), so some questions need both sources. For example: *"How many URGENT casualties were evacuated later than the manuals allow?"* needs the one-hour rule from FM 4-02 para 11-7 and a count from the database.
+
+**Read-only SQL tool** (`src/airgap/sqltool.py`). Three independent guards:
+
+1. The file is opened with SQLite's read-only mode.
+2. An authorizer allows only reading actions. Writes, schema changes, PRAGMA and ATTACH are denied; a test shows this holds even if the keyword check is bypassed.
+3. Each call runs one statement, returns at most 50 rows and stops after 3 s.
+
+Errors go back to the model, which uses them to fix its query; this happened in 5 of 24 questions.
+
+**Agent** (`src/airgap/agent.py`):
+
+- Qwen3-4B uses llama.cpp's native tool calling (`--jinja`) with two tools, `search_manuals` and `run_sql`, for at most 5 steps.
+- Manual passages come back as `[M1]…` and query results as `[Q1]…`, and the answer must cite them.
+- The schema, with column comments, is in the system prompt.
+- In the first trial the model's date arithmetic on text timestamps went wrong, so the schema now has an `evac_minutes` column. Precomputing a derived value is a schema change, not prompt tuning.
+
+**Evaluation.** 24 questions in `eval/agent_questions.csv`:
+
+| Type | Questions | Answered from |
+|---|---:|---|
+| sql | 10 | the database |
+| both | 8 | database + manuals |
+| docs | 3 | the manuals |
+| none | 3 | out of scope, must refuse |
+
+Each answer is scored automatically:
+
+- **Right tools**: it used the tools the question needs.
+- **Answer correct**: every expected value appears in the answer. Numbers are compared as numbers, and unit names count as unit IDs.
+- **SQL execution match**: one of its queries returned the gold query's values.
+- **Cites gold passage**: it cites one of the expected manual passages.
+
+Three versions of the agent loop:
+
+| Run | Right tools | Answer correct | SQL execution match | Cites gold passage | Answered with no tool evidence | Cited a label it never received | Median time |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| free (model decides) | 18/24 | 16/24 | 13/18 | 5/11 | 3 | 2 | 64 s |
+| `tool_choice="required"` on turn 1 | 16/24 | 13/24 | 13/18 | 5/11 | 6 | 3 | 93 s |
+| **evidence guard** | **20/24** | **17/24** | **15/18** | 5/11 | **0** | **0** | 76 s |
+
+| Evidence-guard run, by type | Answer correct |
+|---|---:|
+| Database only | 9/10 |
+| Both | 4/8 |
+| Manuals only | 1/3 |
+| Out of scope (refused) | 3/3 |
+
+**What happened.**
+
+- **Free run.** The model sometimes answered without calling a tool. On C01 it answered from memory ("area defense, position defense and mobile defense", which is wrong) and cited a passage `[M2]` it had never retrieved.
+- **`tool_choice="required"`.** llama.cpp's forced tool call made it worse: on those questions the output degenerated into emoji loops.
+- **Evidence guard.** An answer given before any tool ran is rejected. The model gets one reminder; if it still has no tool results, the agent refuses. This removed every unsupported answer. The cost is that C01 and C02 now refuse instead of answering. That is a safe failure, not a confident wrong one.
+
+**Remaining failures.**
+
+- **Combining both sources:**
+  - B03: the search returned FM 3-08 passages instead of FM 4-02 para 11-7, so it found no ROUTINE time limit and refused.
+  - B04: the search missed the SPOTREP page with report number S055.
+  - B05 and B07: it skipped one of the two tools. B07 is answered from the database alone, so the doctrine half is missing.
+  - B02: it listed only 2 of the 4 late casualties, then contradicted itself.
+- **A07:** it guessed a wrong unit ID (`T/3-99CAV`), got no rows, and said the troop has no small UAS. That is right by accident, and it is scored wrong.
+
+**Disclosure.** I fixed scorer false negatives after seeing the first run: unit names vs IDs, "Four" vs "4", 119 vs 119.0. All runs above are scored with the same final scorer. The evidence guard was designed after seeing the free run's failures on these 24 questions.
+
 ## Usage
 
 ```bash
@@ -144,6 +221,9 @@ python scripts/fetch_models.py           # llama.cpp CPU build + GGUF models, SH
 python scripts/ask.py "How many steps does the MDMP have?"
 python scripts/eval_answers.py models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf qwen3-4b   # answers + grading sheet
 python scripts/eval_answers.py --score qwen3-4b                                     # after filling eval/grades_qwen3-4b.csv
+python scripts/make_mission_db.py        # synthetic mission-log database -> data/mission_logs.db
+python scripts/ask.py --agent "How many URGENT casualties were evacuated later than the manuals allow?"
+python scripts/eval_agent.py models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf qwen3-4b     # agent run, scored automatically
 pytest -q
 ```
 
