@@ -1,0 +1,41 @@
+id,correct,supported,note
+D01,1,1,
+D02,1,1,"answers direct action, then adds the surgical strike definition (supported by its passage)"
+D03,1,1,
+D04,1,1,
+D05,0,,"model refused although the gold passage was in the top 3 (prompt v1 gave 10 km and then hedged)"
+D06,1,1,
+D07,1,0,"'makeshift carrying devices' is cited to A-115, which does not mention them"
+D08,1,1,
+D09,1,1,"same fact three times, once from each passage"
+D10,1,1,
+D11,1,1,
+D12,1,1,
+D13,1,1,
+D14,1,1,"answer from para 3-16 (fighting and protective positions, hardening, camouflage)"
+D15,1,1,
+D16,1,1,"all six tasks, from FM 3-98 para 4-79 which repeats the list (not a gold citation)"
+D17,1,0,"JFLCC/JFMCC/JFACC sentences are not in the cited para A-92"
+D18,1,1,
+D19,0,,wrongly refused by the gate (retrieval missed the gold passage)
+D20,1,1,"same definition three times"
+D21,0.5,0,"says the ASB replaces the field maintenance company; the passage says the aviation support company does"
+D22,1,1,
+D23,1,1,
+D24,1,1,
+D25,1,1,
+D26,1,1,
+D27,1,1,
+D28,1,1,
+D29,1,1,"same fact three times"
+D30,1,1,
+D31,1,1,
+D32,1,1,
+D33,1,1,
+D34,1,1,
+D35,0.5,1,"describes CASEVAC from FM 3-08 para 3-29 instead of the definition"
+D36,1,1,
+D37,1,1,
+D38,1,1,
+D39,1,1,
+D40,1,1,

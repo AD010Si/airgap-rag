@@ -8,8 +8,8 @@ Armed forces and police often cannot send their documents to a cloud LLM. This p
 |---|---|
 | M1 Corpus + citation-aware PDF ingestion | ✅ done |
 | M2 Retrieval (BM25, dense, hybrid, reranking) + evaluation set | ✅ done |
-| M3 Local LLM answers with citations (llama.cpp, quantised) | ⏳ next |
-| M4 Agent: manual search + read-only SQL over mission logs | planned |
+| M3 Local LLM answers with citations (llama.cpp, quantised) | ✅ done |
+| M4 Agent: manual search + read-only SQL over mission logs | ⏳ next |
 | M5 Offline FastAPI service in Docker (`--network none`) | planned |
 
 ## M1: corpus and ingestion
@@ -80,6 +80,56 @@ The two questions still missed use different words from the manual ("help units 
 
 **Knowing when to refuse.** For unanswerable questions the reranker's best score is low: refusing below −4 rejects 7 of 8 unanswerable questions and wrongly refuses 1 of 40 answerable ones. M3 uses this as a first filter before the LLM.
 
+## M3: local LLM answers with citations
+
+**Setup.** The M2 retriever (hybrid RRF, cross-encoder reranking of the top 10) passes the top 3 passages to a quantised model served by [llama.cpp](https://github.com/ggml-org/llama.cpp) (CPU build b13304, OpenAI-style endpoint on 127.0.0.1, no network). The passages are numbered `[1] (FM 5-0, para 5-12 | chapter | section)`. The model must end each sentence with the number of the passage it used, or reply `NOT IN DOCUMENTS`. Those numbers are mapped back to manual citations. Retrieving 3 passages instead of 5 cuts prompt time; recall@3 is 0.90 against 0.93 at 5.
+
+Two Apache-2.0 models, both GGUF Q4_K_M, pinned and checked by SHA-256 in `scripts/fetch_models.py`:
+
+- Qwen2.5-1.5B-Instruct (1.1 GB)
+- Qwen3-4B-Instruct-2507 (2.5 GB)
+
+Qwen2.5-3B was skipped because its license is research-only.
+
+**Refusing twice.** The answer is refused before the LLM runs if the reranker's best score is below −4 (from M2). With that threshold switched off, Qwen3-4B still answered `NOT IN DOCUMENTS` to all 8 unanswerable questions, so the model is a second line of defence, not the only one.
+
+**Grading.** Each of the 40 answerable answers was graded against the reference answer and against the passages it cites:
+
+- **correct**: 1, 0.5 or 0.
+- **supported**: every claim is stated in the passage it cites. An answer with no citation, or citing the wrong passage, counts as unsupported even if it is true.
+
+The grading was done by Claude (an LLM) reading each answer next to the cited text, not by a human; the notes for every answer are in `eval/grades_*.csv`.
+
+Results on an i3-6006U (2 cores, 2016), 40 answerable + 8 unanswerable questions:
+
+| Model | Prompt | Correct | Fully supported | Cites a gold passage | Unanswerable refused | Answerable wrongly refused | Median time / question |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Qwen2.5-1.5B | v1 | 0.74 | 24/37 | 23/37 | 8/8 | 3/40 | 31 s |
+| Qwen3-4B | v1 | 0.94 | 30/39 | 34/39 | 8/8 | 1/40 | 65 s |
+| Qwen2.5-1.5B | v2 | 0.71 | 19/36 | 17/36 | 8/8 | 4/40 | 19 s |
+| **Qwen3-4B** | **v2** | **0.93** | **35/38** | 33/38 | 8/8 | 2/40 | 58 s |
+
+"Fully supported" counts only answered questions. Wrongly refused includes the one question the retrieval gate blocks (D19, whose gold passage retrieval misses).
+
+**What the numbers show.**
+
+- **The 4B model is the default.** It is about 20 points more accurate, and the 1.5B model often cites the wrong passage number even when its answer is right.
+- **Prompt v1 → v2.** v1 asked for "1 to 3 sentences in your own words"; the 4B model filled all three with claims the passages did not make. v2 asks for "as few sentences as needed, each stating only what its cited passage says". Supported answers rose from 30/39 to 35/38 with the same accuracy. v2 was tuned on these same 40 questions, so this number is optimistic; a fresh question set would be the fair test.
+- **Remaining 4B failures:**
+  - Wrong passage attributed: D07, D17, D21.
+  - Refused although the passage held the answer: D05.
+  - Answered with a description instead of the glossary definition: D35.
+  - It sometimes repeats one fact once per passage (D09, D20, D29). This is harmless but wordy.
+
+**Speed.** Measured with llama-bench (prompt processing / generation, tokens per second, 4 threads):
+
+| Model | Prompt processing | Generation |
+|---|---:|---:|
+| 1.5B | 22 | 5.7 |
+| 4B | 9.7 | 2.6 |
+
+Most of the ~1 minute per answer is reading the ~1,000-token prompt. Retrieval adds about 1–2 s. A GPU or a newer CPU would cut both steps; the design does not depend on one.
+
 ## Usage
 
 ```bash
@@ -90,6 +140,10 @@ python scripts/find.py "9-line medevac"  # search, prints citations
 python scripts/check_questions.py        # validate eval/questions_*.csv
 python scripts/eval_retrieval.py         # retriever comparison (embeds the corpus, ~25 min per index on a 2-core CPU)
 python scripts/rerank_depth.py           # rerank depth, failures, refusal thresholds
+python scripts/fetch_models.py           # llama.cpp CPU build + GGUF models, SHA-256 checked (~3.6 GB)
+python scripts/ask.py "How many steps does the MDMP have?"
+python scripts/eval_answers.py models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf qwen3-4b   # answers + grading sheet
+python scripts/eval_answers.py --score qwen3-4b                                     # after filling eval/grades_qwen3-4b.csv
 pytest -q
 ```
 

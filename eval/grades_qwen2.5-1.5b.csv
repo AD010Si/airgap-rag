@@ -1,0 +1,41 @@
+id,correct,supported,note
+D01,0.5,0,"garbled paraphrase: 'when it is certain and has a direct impact' is not what the definition says"
+D02,0,0,"says surgical strike (also in the passages) instead of direct action; 'short' not in the cited passage"
+D03,1,1,
+D04,1,0,"answer is in passage 1 (same page); cites passage 2, which does not mention the modes"
+D05,0,1,"positioning guidance from p. 5-5; misses the 10 km figure in para A-10"
+D06,1,0,"answer matches passage 1 (p. 5-2) but cites passage 2 (p. 2-5)"
+D07,0.5,0,"pack animals/hoists come from the mountain paragraph but are cited to the jungle one"
+D08,0.5,0,"stretchers and ropes right; list (pack animals, hoists) cited to para C-36, which gives none of it"
+D09,1,1,
+D10,1,1,
+D11,0.5,1,skips the first step (network enterprise center service desk)
+D12,1,1,
+D13,1,1,
+D14,0.5,1,"'survivability operations' only, without the tasks"
+D15,1,1,
+D16,0.5,1,2 of 6 tasks
+D17,1,0,"'affected commanders' right; JFLCC/JFMCC not in the cited para A-92"
+D18,1,0,"correct, but cites the vertical-envelopment paragraph 2-63"
+D19,0,,wrongly refused by the gate (retrieval missed the gold passage)
+D20,1,1,
+D21,0.5,0,"one of five functions, cited to a passage about FSCs"
+D22,1,0,"answer copies passage 1 (para 5-303) but cites passage 2 (aviation fuel)"
+D23,1,0,"answer from para 1-54 but cites para 12-17"
+D24,1,1,
+D25,1,0,"stabilize-then-determine is from para 1-52; cites the eligibility table (1-53)"
+D26,1,1,
+D27,1,1,
+D28,1,1,
+D29,1,1,cites FM 3-98 para 3-79 which also states it (not a gold citation)
+D30,0,0,"gives line 4 of a different report (SITREP); SCATMINREC line 4 is EMPLACING SYSTEM"
+D31,0,,wrongly refused by the model; answer was in passage 1
+D32,1,0,"answer matches passage 1 (p. A-99) but cites passage 2 (ASSESSREP)"
+D33,1,1,
+D34,1,1,
+D35,0.5,1,"describes CASEVAC from FM 3-08 para 3-29 instead of the definition"
+D36,1,0,"'intelligence or status' is from p. A-174; cites the glossary entry"
+D37,0,,wrongly refused by the model; answer was in passage 1
+D38,0.5,0,"'create an object' is from para H-29, cites H-28; misses the organizational unit"
+D39,1,0,"answer is para 2-56 wording; cites para 1-24 (orbital regimes)"
+D40,0,,wrongly refused by the model; answer was in passage 1

@@ -1,0 +1,41 @@
+id,correct,supported,note
+D01,1,1,
+D02,0,0,"says surgical strike (also in the passages) instead of direct action; 'short' not in the cited passage"
+D03,1,1,
+D04,1,0,correct but no citation
+D05,1,0,"fact is from passage 1 (para A-10), cites passage 2 (p. 5-5), which does not give the 10 km figure"
+D06,1,0,"answer matches passage 1 (p. 5-2) but cites passage 2 (p. 2-5)"
+D07,0.5,0,"foot movement right, but adds pack animals/hoists from the mountain paragraph; no citation"
+D08,1,1,
+D09,1,1,
+D10,1,1,
+D11,0.5,1,skips the first step (network enterprise center service desk)
+D12,1,1,
+D13,0.5,1,"gives both definitions but not the stated difference (predictable, preventable)"
+D14,0,0,"wrong passage (combat engineers fighting); claims not in it as stated"
+D15,1,1,
+D16,0.5,1,2 of 6 tasks
+D17,0,0,"says establishing commander, which is the rule short of the line"
+D18,1,0,correct but no citation
+D19,0,,wrongly refused (retrieval missed the gold passage)
+D20,1,1,
+D21,0.5,0,"one of five functions, cited to a passage about FSCs"
+D22,1,1,
+D23,1,1,
+D24,1,1,
+D25,1,1,
+D26,1,1,
+D27,1,1,
+D28,1,1,
+D29,1,1,cites FM 3-98 para 3-79 which also states it (not a gold citation)
+D30,0,0,"says POINT B; line 4 is EMPLACING SYSTEM, which is in the cited passage"
+D31,0,,wrongly refused; answer was in passage 1
+D32,1,0,"answer matches passage 1 (p. A-99) but cites passage 2 (ASSESSREP)"
+D33,1,1,
+D34,1,0,"'especially when MEDEVAC assets are not available' is not in the cited passage"
+D35,0.5,0,"describes CASEVAC from FM 3-08 instead of defining it; no citation"
+D36,1,1,cites the glossary definition (not a gold citation)
+D37,1,1,
+D38,0.5,1,test environment yes; misses applying controls to one organizational unit
+D39,1,1,
+D40,0,,wrongly refused; answer was in passage 1

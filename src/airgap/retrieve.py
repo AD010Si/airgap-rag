@@ -99,3 +99,18 @@ class Reranker:
         s = self.model.predict(pairs, batch_size=32, show_progress_bar=False)
         order = np.argsort(-s)[:k]
         return [(candidates[j][0], float(s[j])) for j in order]
+
+
+class Retriever:
+    """The M2 winner: BM25 + dense fused with RRF, then cross-encoder reranking."""
+
+    def __init__(self, chunks, emb_cache="outputs/emb_bge-small_hdr.npy", depth=10):
+        self.chunks = chunks
+        self.bm25 = BM25(chunks)
+        self.dense = Dense(chunks, header=True, cache=emb_cache)
+        self.reranker = Reranker()
+        self.depth = depth
+
+    def search(self, query, k=5):
+        cand = rrf(self.bm25.search(query, 50), self.dense.search(query, 50))[: self.depth]
+        return self.reranker.rerank(query, self.chunks, cand, k=k)
