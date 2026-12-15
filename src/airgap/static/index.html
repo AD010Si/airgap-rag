@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airgap RAG</title>
+<style>
+  :root { --bg:#f6f7f5; --card:#fff; --ink:#1d2320; --muted:#5d6762; --line:#d9ddd9; --accent:#2f5d50; --warn:#8a5a00; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141816; --card:#1c211f; --ink:#e6ebe8; --muted:#9aa49f; --line:#2e3532; --accent:#7fb8a6; --warn:#e0b25c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; font-size: .95rem; }
+  form { display:flex; gap:8px; flex-wrap:wrap; }
+  input[type=text] { flex:1 1 420px; padding:10px 12px; border:1px solid var(--line); border-radius:8px;
+                     background:var(--card); color:var(--ink); font:inherit; }
+  select, button { padding:10px 14px; border-radius:8px; border:1px solid var(--line); background:var(--card);
+                   color:var(--ink); font:inherit; }
+  button { background:var(--accent); color:var(--bg); border-color:var(--accent); cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  .examples { margin:12px 0 24px; font-size:.9rem; color:var(--muted); }
+  .examples a { color:var(--accent); cursor:pointer; text-decoration:underline; margin-right:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-top:16px; }
+  .answer { font-size:1.05rem; white-space:pre-wrap; }
+  .refused { color:var(--warn); }
+  .meta { color:var(--muted); font-size:.85rem; margin-top:8px; }
+  h2 { font-size:.95rem; margin:0 0 8px; color:var(--muted); font-weight:600; }
+  details { border-top:1px solid var(--line); padding:8px 0; }
+  details:first-of-type { border-top:0; }
+  summary { cursor:pointer; }
+  .ptext { white-space:pre-wrap; font-size:.9rem; color:var(--muted); margin-top:6px; }
+  code, pre { font-family: ui-monospace, monospace; font-size:.85rem; }
+  pre { white-space:pre-wrap; margin:6px 0; }
+  .err { color:#b3261e; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Airgap RAG</h1>
+  <p class="sub">Answers from US Army field manuals and a <strong>synthetic</strong> mission-log database, on this machine, with no network.</p>
+
+  <form id="f">
+    <input id="q" type="text" placeholder="Ask a question…" autocomplete="off" required minlength="3" maxlength="500">
+    <select id="mode" aria-label="Mode">
+      <option value="rag">Manuals</option>
+      <option value="agent">Manuals + mission logs (agent)</option>
+    </select>
+    <button id="go" type="submit">Ask</button>
+  </form>
+  <div class="examples">Try:
+    <a data-m="rag">How many steps does the MDMP have?</a>
+    <a data-m="rag">When should a spot report be used?</a>
+    <a data-m="agent">How many URGENT casualties were evacuated later than the time limit in the field manuals?</a>
+  </div>
+
+  <div id="out"></div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+document.querySelectorAll('.examples a').forEach(a => a.onclick = () => {
+  $('#q').value = a.textContent; $('#mode').value = a.dataset.m; $('#f').requestSubmit();
+});
+
+$('#f').onsubmit = async e => {
+  e.preventDefault();
+  const question = $('#q').value.trim(), mode = $('#mode').value;
+  $('#go').disabled = true;
+  const t0 = Date.now();
+  const timer = setInterval(() => $('#out').innerHTML =
+    `<div class="card meta">Working… ${Math.round((Date.now()-t0)/1000)} s (a CPU-only answer takes about 1–3 minutes)</div>`, 500);
+  try {
+    const r = await fetch('/ask', {method:'POST', headers:{'Content-Type':'application/json'},
+                                   body: JSON.stringify({question, mode})});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail ? JSON.stringify(d.detail) : r.statusText);
+    clearInterval(timer); render(d);
+  } catch (err) {
+    clearInterval(timer); $('#out').innerHTML = `<div class="card err">Error: ${esc(err.message)}</div>`;
+  } finally { $('#go').disabled = false; }
+};
+
+// ?q=...&mode=agent runs a question on load (shareable links, screenshots)
+const params = new URLSearchParams(location.search);
+if (params.get('q')) { $('#q').value = params.get('q'); $('#mode').value = params.get('mode') || 'rag'; $('#f').requestSubmit(); }
+
+function render(d) {
+  let h = `<div class="card"><div class="answer ${d.refused ? 'refused' : ''}">${esc(d.answer)}</div>`;
+  const why = d.refused_by ? ` · refused by the ${d.refused_by}` : '';
+  h += `<div class="meta">${d.seconds} s · ${d.mode === 'agent' ? 'agent' : 'manuals'}${why}</div></div>`;
+  if (d.passages && d.passages.length) {
+    h += `<div class="card"><h2>Passages given to the model</h2>` + d.passages.map(p =>
+      `<details${d.sources.includes(p.cite) ? ' open' : ''}><summary>[${p.n}] ${esc(p.cite)}${p.section ? ' · ' + esc(p.section) : ''}${d.sources.includes(p.cite) ? ' · cited' : ''}</summary><div class="ptext">${esc(p.text)}</div></details>`).join('') + `</div>`;
+  }
+  if (d.steps && d.steps.length) {
+    h += `<div class="card"><h2>Tool calls</h2>` + d.steps.map(s =>
+      `<details${s.tool === 'run_sql' && !s.error ? ' open' : ''}><summary>${esc(s.tool)}${s.error ? ' · error' : ''}</summary><pre>${esc(s.query)}</pre>${s.error ? `<div class="err">${esc(s.error)}</div>` : ''}${s.cites ? `<div class="meta">${s.cites.map(esc).join(' · ')}</div>` : ''}</details>`).join('');
+    d.queries.forEach((q, i) => h += `<details open><summary>[Q${i+1}] result (${q.rows.length} rows)</summary><pre>${esc([q.columns.join(' | '), ...q.rows.map(r => r.join(' | '))].join('\n'))}</pre></details>`);
+    h += `</div>`;
+    if (d.sources.length) h += `<div class="card"><h2>Manual sources</h2>${d.sources.map(esc).join('<br>')}</div>`;
+  }
+  $('#out').innerHTML = h;
+}
+</script>
+</body>
+</html>

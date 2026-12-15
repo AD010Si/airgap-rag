@@ -3,3 +3,6 @@ numpy
 rank-bm25
 sentence-transformers
 pytest
+fastapi
+uvicorn
+httpx

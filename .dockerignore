@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!docker/
+!src/
+!scripts/serve.py
+!models/llama.cpp/llama-b13304/
+**/__pycache__

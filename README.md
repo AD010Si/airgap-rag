@@ -2,15 +2,45 @@
 
 ![tests](https://github.com/AD010Si/airgap-rag/actions/workflows/ci.yml/badge.svg)
 
-Armed forces and police often cannot send their documents to a cloud LLM. This project builds an assistant that runs entirely on a 2016 laptop with no network: it answers questions from official field manuals, **cites the exact paragraph** it used, says so when the answer is not in the documents, and can query a mission-log database as a tool. Work in progress; see [ROADMAP.md](ROADMAP.md).
+Armed forces and police often cannot send their documents to a cloud LLM. This project is an assistant that runs entirely on a 2016 laptop (Intel i3-6006U, 2 cores, no GPU) with **no network**. It:
+
+- answers questions from 13 official US Army field manuals and **cites the exact paragraph** it used;
+- says `NOT IN DOCUMENTS` when the manuals do not hold the answer;
+- as an agent, combines the manuals with a read-only SQL tool over a (synthetic) mission-log database.
+
+A Docker self-test runs with `--network none` and passes.
+
+![Agent answer: four URGENT casualties exceeded the one-hour limit, with the manual paragraph and the SQL query shown](docs/img/agent.png)
+
+| Measured on the laptop | Result |
+|---|---|
+| Retrieval: correct passage in top 5 (40 questions) | **0.93**, hybrid BM25 + dense + cross-encoder rerank |
+| Answer correct (graded) | **0.93**, Qwen3-4B Q4_K_M via llama.cpp |
+| Answers fully supported by their citations (graded) | **35/38** |
+| Unanswerable questions refused | **8/8** |
+| Agent questions answered correctly (auto-scored) | **17/24**, with **0** answers given without tool evidence |
+| Time per answer | ~1 min manuals, ~1–3 min agent (CPU only) |
 
 | Milestone | Status |
 |---|---|
-| M1 Corpus + citation-aware PDF ingestion | ✅ done |
-| M2 Retrieval (BM25, dense, hybrid, reranking) + evaluation set | ✅ done |
-| M3 Local LLM answers with citations (llama.cpp, quantised) | ✅ done |
-| M4 Agent: manual search + read-only SQL over mission logs | ✅ done |
-| M5 Offline FastAPI service in Docker (`--network none`) | ⏳ next |
+| M1 Corpus + citation-aware PDF ingestion | ✅ |
+| M2 Retrieval (BM25, dense, hybrid, reranking) + evaluation set | ✅ |
+| M3 Local LLM answers with citations (llama.cpp, quantised) | ✅ |
+| M4 Agent: manual search + read-only SQL over mission logs | ✅ |
+| M5 Offline FastAPI service + web UI in Docker (`--network none`) | ✅ |
+
+**Run it** (Linux, Docker, ~4 GB of downloads once):
+
+```bash
+pip install -r requirements.txt
+python scripts/fetch_corpus.py && python scripts/ingest.py     # manuals -> data/chunks.jsonl
+python scripts/fetch_models.py                                 # llama.cpp + GGUF, SHA-256 checked
+python scripts/eval_retrieval.py                               # embedding index + HF models (~25 min)
+python scripts/make_mission_db.py                              # synthetic mission logs
+docker build -t airgap-rag .
+docker/run.sh selftest      # --network none: proves it works offline
+docker/run.sh serve         # web UI on http://127.0.0.1:8000
+```
 
 ## M1: corpus and ingestion
 
@@ -207,6 +237,49 @@ Three versions of the agent loop:
 
 **Disclosure.** I fixed scorer false negatives after seeing the first run: unit names vs IDs, "Four" vs "4", 119 vs 119.0. All runs above are scored with the same final scorer. The evidence guard was designed after seeing the free run's failures on these 24 questions.
 
+## M5: offline service in Docker
+
+**Service** (`src/airgap/server.py`): FastAPI with three endpoints:
+
+- `GET /health`
+- `POST /ask` with `{"question": ..., "mode": "rag" | "agent"}`
+- `GET /`: a one-page web UI with no external assets
+
+The UI shows the answer together with its evidence:
+
+- the passages given to the model, with the cited ones expanded;
+- for the agent, every tool call, the SQL it ran and the rows it got back.
+
+`?q=...&mode=agent` in the URL runs a question on load. Only one question is answered at a time, because llama.cpp runs a single slot. The API tests use fake components, so CI needs no models.
+
+![Manuals answer with the cited passage expanded](docs/img/rag.png)
+
+**Image** (`Dockerfile`): `python:3.12-slim` with CPU-only torch, pinned packages and the llama.cpp CPU build. It runs as a non-root user with `HF_HUB_OFFLINE=1`. Size: 2.2 GB on disk, 0.49 GB compressed.
+
+The models (2.5 GB GGUF plus the two small Hugging Face models) and the embedding index are **mounted read-only** rather than copied in. This keeps the image small, and the container cannot change them.
+
+**Offline proof.** `docker/run.sh selftest` runs `docker run --network none ... selftest`, which leaves the container no network interface except loopback. It then:
+
+1. checks that DNS and outbound TCP fail;
+2. starts the service;
+3. asks three questions through the HTTP API.
+
+The output from this laptop is in `docs/results/selftest_docker.log`:
+
+```
+== network check
+   dns huggingface.co: failed (gaierror)
+   tcp 1.1.1.1:443: failed (OSError)
+   -> no network
+   health: {'status': 'ok', 'agent': True, 'model': 'Qwen3-4B-Instruct-2507-Q4_K_M.gguf', 'chunks': 11817} (38 s)
+== [rag] How many steps does the MDMP have?            -> seven steps, cites FM 5-0 para 5-12 / 1-57    PASS
+== [rag] Maximum effective range of the Javelin?       -> NOT IN DOCUMENTS                              PASS
+== [agent] How many casualties did A Company, 1-99IN have? -> 11 casualties [Q1]                         PASS
+== selftest PASSED | offline: True
+```
+
+For interactive use, the port is published only on `127.0.0.1`. The app makes no outbound calls, which the selftest shows.
+
 ## Usage
 
 ```bash
@@ -224,6 +297,7 @@ python scripts/eval_answers.py --score qwen3-4b                                 
 python scripts/make_mission_db.py        # synthetic mission-log database -> data/mission_logs.db
 python scripts/ask.py --agent "How many URGENT casualties were evacuated later than the manuals allow?"
 python scripts/eval_agent.py models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf qwen3-4b     # agent run, scored automatically
+python scripts/serve.py serve            # web UI on http://127.0.0.1:8000 without Docker (pip install fastapi uvicorn)
 pytest -q
 ```
 

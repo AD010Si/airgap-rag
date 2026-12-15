@@ -1,0 +1,16 @@
+== network check
+   dns huggingface.co: failed (gaierror)
+   tcp 1.1.1.1:443: failed (OSError)
+   -> no network
+== loading retriever, reranker and llama.cpp model
+   health: {'status': 'ok', 'agent': True, 'uptime_s': 1, 'model': 'Qwen3-4B-Instruct-2507-Q4_K_M.gguf', 'chunks': 11817} (27 s)
+== [rag] How many steps does the MDMP have?
+   The MDMP has seven steps [1]. The MDMP has seven steps [2]. The MDMP has seven steps [3].
+   sources: ['FM 3-98, para 3-79', 'FM 5-0, para 5-12', 'FM 5-0, para 1-57']  (74.6 s)  PASS
+== [rag] What is the maximum effective range of the Javelin anti-tank missile?
+   NOT IN DOCUMENTS
+   sources: []  (85.8 s)  PASS
+== [agent] How many casualties did A Company, 1-99IN have?
+   A Company, 1-99IN had 11 casualties [Q1].
+   sources: []  (142.9 s)  PASS
+== selftest PASSED | offline: True

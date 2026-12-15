@@ -1,0 +1,9 @@
+# Runtime dependencies of the service, pinned to the versions the results were produced with.
+# torch is installed separately from the CPU-only wheel index (see Dockerfile).
+numpy==2.5.5
+rank-bm25==0.2.2
+sentence-transformers==6.3.0
+transformers==5.27.1
+huggingface_hub==2.7.0
+fastapi==0.168.1
+uvicorn==0.57.0
